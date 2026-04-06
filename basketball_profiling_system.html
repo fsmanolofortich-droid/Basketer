@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CourtIQ — Basketball Profiling System</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;900&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  :root {
+    --bg: #080c14;
+    --surface: #0d1420;
+    --surface2: #111827;
+    --border: rgba(255,255,255,0.06);
+    --neon: #00f0a0;
+    --neon2: #00aaff;
+    --orange: #ff6b35;
+    --text: #e8edf5;
+    --muted: #6b7a99;
+    --card-bg: #0f1825;
+    --modal-bg: #0c1422;
+    --radius: 16px;
+    --transition: 0.25s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* BACKGROUND GRID */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,240,160,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,240,160,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* NAV */
+  nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(8,12,20,0.85);
+    backdrop-filter: blur(24px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 64px;
+  }
+
+  .logo {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 1.6rem; font-weight: 900; letter-spacing: 2px;
+    color: var(--neon);
+    text-shadow: 0 0 20px rgba(0,240,160,0.5);
+  }
+  .logo span { color: var(--text); }
+
+  .nav-actions { display: flex; gap: 1rem; align-items: center; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    padding: 0.55rem 1.2rem;
+    border-radius: 10px; border: none; cursor: pointer;
+    font-family: 'DM Sans', sans-serif; font-size: 0.875rem; font-weight: 500;
+    transition: var(--transition);
+  }
+  .btn-primary {
+    background: var(--neon); color: #080c14;
+  }
+  .btn-primary:hover { background: #00d48a; transform: translateY(-1px); box-shadow: 0 4px 20px rgba(0,240,160,0.3); }
+
+  .btn-ghost {
+    background: transparent; color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { color: var(--text); border-color: rgba(255,255,255,0.15); background: rgba(255,255,255,0.04); }
+
+  .btn-danger {
+    background: rgba(255,60,60,0.12); color: #ff6060;
+    border: 1px solid rgba(255,60,60,0.2);
+  }
+  .btn-danger:hover { background: rgba(255,60,60,0.22); }
+
+  .btn-ai {
+    background: linear-gradient(135deg, #7c3aed, #2563eb);
+    color: white;
+  }
+  .btn-ai:hover { opacity: 0.9; transform: translateY(-1px); box-shadow: 0 4px 20px rgba(124,58,237,0.35); }
+
+  /* CONFIG BANNER */
+  #configBanner {
+    background: linear-gradient(90deg, rgba(255,107,53,0.12), rgba(255,107,53,0.04));
+    border-bottom: 1px solid rgba(255,107,53,0.25);
+    padding: 0.75rem 2rem;
+    display: flex; align-items: center; gap: 1rem;
+    font-size: 0.85rem; color: var(--orange);
+    position: relative; z-index: 10;
+  }
+  #configBanner input {
+    flex: 1; max-width: 600px;
+    background: rgba(255,107,53,0.08); border: 1px solid rgba(255,107,53,0.3);
+    border-radius: 8px; padding: 0.4rem 0.8rem;
+    color: var(--text); font-size: 0.8rem; font-family: monospace;
+  }
+  #configBanner input:focus { outline: none; border-color: var(--orange); }
+
+  /* MAIN */
+  main { position: relative; z-index: 1; padding: 2rem; max-width: 1400px; margin: 0 auto; }
+
+  /* STATS BAR */
+  .stats-bar {
+    display: flex; gap: 1rem; margin-bottom: 2rem; flex-wrap: wrap;
+  }
+  .stat-pill {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 1rem 1.5rem;
+    display: flex; align-items: center; gap: 1rem; flex: 1; min-width: 160px;
+  }
+  .stat-pill-icon {
+    width: 40px; height: 40px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.2rem;
+  }
+  .stat-pill-icon.green { background: rgba(0,240,160,0.12); }
+  .stat-pill-icon.blue { background: rgba(0,170,255,0.12); }
+  .stat-pill-icon.orange { background: rgba(255,107,53,0.12); }
+  .stat-pill-icon.purple { background: rgba(124,58,237,0.12); }
+  .stat-pill-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .stat-pill-value { font-family: 'Barlow Condensed', sans-serif; font-size: 1.8rem; font-weight: 700; line-height: 1; }
+
+  /* TOOLBAR */
+  .toolbar {
+    display: flex; gap: 1rem; margin-bottom: 2rem;
+    flex-wrap: wrap; align-items: center;
+  }
+
+  .search-box {
+    position: relative; flex: 1; min-width: 220px;
+  }
+  .search-box input {
+    width: 100%;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 0.7rem 1rem 0.7rem 2.8rem;
+    color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.9rem;
+    transition: var(--transition);
+  }
+  .search-box input:focus { outline: none; border-color: rgba(0,240,160,0.4); background: var(--surface2); }
+  .search-box .icon { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 0.9rem; }
+
+  select.filter-sel {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 0.7rem 1rem;
+    color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.875rem;
+    cursor: pointer; min-width: 160px;
+  }
+  select.filter-sel:focus { outline: none; border-color: rgba(0,240,160,0.4); }
+  select.filter-sel option { background: var(--surface2); }
+
+  /* PLAYER GRID */
+  #playerGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 1.25rem;
+  }
+
+  .player-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    cursor: pointer;
+    transition: var(--transition);
+    position: relative;
+    animation: cardIn 0.4s ease both;
+  }
+  .player-card:hover {
+    border-color: rgba(0,240,160,0.3);
+    transform: translateY(-4px);
+    box-shadow: 0 12px 40px rgba(0,0,0,0.4), 0 0 0 1px rgba(0,240,160,0.1);
+  }
+
+  @keyframes cardIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .card-header {
+    position: relative; height: 200px; overflow: hidden;
+    background: linear-gradient(135deg, #111827, #1a2540);
+  }
+  .card-header img {
+    width: 100%; height: 100%; object-fit: cover;
+    transition: transform 0.4s ease;
+  }
+  .player-card:hover .card-header img { transform: scale(1.05); }
+
+  .card-header-overlay {
+    position: absolute; inset: 0;
+    background: linear-gradient(to top, rgba(8,12,20,0.9) 0%, transparent 60%);
+  }
+
+  .jersey-badge {
+    position: absolute; top: 12px; right: 12px;
+    background: rgba(0,240,160,0.15); border: 1px solid rgba(0,240,160,0.35);
+    color: var(--neon); font-family: 'Barlow Condensed', sans-serif;
+    font-size: 1rem; font-weight: 700;
+    padding: 4px 10px; border-radius: 8px; letter-spacing: 1px;
+  }
+
+  .pos-badge {
+    position: absolute; top: 12px; left: 12px;
+    background: rgba(0,170,255,0.15); border: 1px solid rgba(0,170,255,0.3);
+    color: var(--neon2); font-size: 0.7rem; font-weight: 600;
+    padding: 4px 10px; border-radius: 8px; letter-spacing: 1px; text-transform: uppercase;
+  }
+
+  .card-body { padding: 1rem; }
+
+  .player-name {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 1.35rem; font-weight: 700; letter-spacing: 0.5px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .player-meta { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+
+  .card-stats {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 0.5rem; margin-top: 1rem;
+  }
+  .cs-item { text-align: center; }
+  .cs-val {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 1.4rem; font-weight: 700;
+    color: var(--neon);
+  }
+  .cs-label { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; }
+
+  .card-footer {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid var(--border);
+  }
+  .team-tag { font-size: 0.78rem; color: var(--muted); }
+  .age-tag {
+    font-size: 0.75rem; color: var(--muted);
+    background: var(--surface2); padding: 2px 8px; border-radius: 6px;
+  }
+
+  /* EMPTY STATE */
+  .empty-state {
+    grid-column: 1/-1;
+    text-align: center; padding: 5rem 2rem;
+    color: var(--muted);
+  }
+  .empty-icon { font-size: 4rem; margin-bottom: 1rem; opacity: 0.3; }
+  .empty-title { font-family: 'Barlow Condensed', sans-serif; font-size: 1.5rem; color: var(--text); margin-bottom: 0.5rem; }
+
+  /* LOADING */
+  .loading-state {
+    grid-column: 1/-1; text-align: center; padding: 4rem;
+    color: var(--muted);
+  }
+  .spinner {
+    width: 40px; height: 40px; border-radius: 50%;
+    border: 3px solid var(--border); border-top-color: var(--neon);
+    animation: spin 0.8s linear infinite; margin: 0 auto 1rem;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 500;
+    background: rgba(4,8,16,0.85);
+    backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: center; padding: 1rem;
+    opacity: 0; pointer-events: none; transition: opacity 0.25s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+
+  .modal {
+    background: var(--modal-bg); border: 1px solid var(--border);
+    border-radius: 24px; width: 100%; max-width: 900px;
+    max-height: 90vh; overflow-y: auto;
+    transform: scale(0.95) translateY(20px);
+    transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+    scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+  }
+  .modal-overlay.open .modal { transform: scale(1) translateY(0); }
+
+  .modal-top {
+    display: grid; grid-template-columns: 280px 1fr;
+    min-height: 320px;
+  }
+  @media (max-width: 640px) { .modal-top { grid-template-columns: 1fr; } }
+
+  .modal-photo {
+    position: relative; overflow: hidden;
+    background: linear-gradient(135deg, #111827, #1a2540);
+    border-radius: 24px 0 0 0;
+  }
+  .modal-photo img {
+    width: 100%; height: 100%; object-fit: cover; min-height: 280px;
+  }
+  .modal-photo-overlay {
+    position: absolute; inset: 0;
+    background: linear-gradient(to right, transparent 60%, var(--modal-bg));
+  }
+
+  .modal-header {
+    padding: 2rem; display: flex; flex-direction: column; justify-content: flex-end;
+    position: relative;
+  }
+  .modal-close {
+    position: absolute; top: 1rem; right: 1rem;
+    background: rgba(255,255,255,0.06); border: none; border-radius: 50%;
+    width: 36px; height: 36px; color: var(--muted); cursor: pointer;
+    display: flex; align-items: center; justify-content: center; font-size: 1.1rem;
+    transition: var(--transition);
+  }
+  .modal-close:hover { background: rgba(255,255,255,0.12); color: var(--text); }
+
+  .modal-pos { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 2px; color: var(--neon); margin-bottom: 0.5rem; }
+  .modal-name {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 2.5rem; font-weight: 900; letter-spacing: 1px; line-height: 1;
+  }
+  .modal-team { color: var(--muted); margin-top: 0.5rem; font-size: 0.9rem; }
+
+  .modal-badges { display: flex; gap: 0.5rem; margin-top: 1rem; flex-wrap: wrap; }
+  .badge {
+    padding: 4px 12px; border-radius: 8px; font-size: 0.75rem; font-weight: 600;
+  }
+  .badge-neon { background: rgba(0,240,160,0.12); color: var(--neon); border: 1px solid rgba(0,240,160,0.25); }
+  .badge-blue { background: rgba(0,170,255,0.12); color: var(--neon2); border: 1px solid rgba(0,170,255,0.25); }
+  .badge-orange { background: rgba(255,107,53,0.12); color: var(--orange); border: 1px solid rgba(255,107,53,0.25); }
+
+  .modal-body { padding: 1.5rem 2rem 2rem; }
+
+  .section-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 0.75rem; font-weight: 700; letter-spacing: 2.5px;
+    text-transform: uppercase; color: var(--muted);
+    margin-bottom: 1rem;
+    display: flex; align-items: center; gap: 0.75rem;
+  }
+  .section-title::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+  }
+
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(100px,1fr));
+    gap: 0.75rem; margin-bottom: 1.5rem;
+  }
+  .stat-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 0.8rem; text-align: center;
+  }
+  .stat-box-val {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 1.6rem; font-weight: 700; color: var(--neon);
+  }
+  .stat-box-label { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-top: 2px; }
+
+  /* RATING BARS */
+  .ratings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem 2rem; margin-bottom: 1.5rem; }
+  @media (max-width: 500px) { .ratings-grid { grid-template-columns: 1fr; } }
+
+  .rating-row { display: flex; flex-direction: column; gap: 4px; }
+  .rating-header { display: flex; justify-content: space-between; font-size: 0.78rem; }
+  .rating-label { color: var(--muted); }
+  .rating-val { color: var(--text); font-weight: 600; }
+  .rating-track {
+    height: 6px; background: var(--surface);
+    border-radius: 4px; overflow: hidden;
+  }
+  .rating-fill {
+    height: 100%; border-radius: 4px;
+    background: linear-gradient(90deg, var(--neon2), var(--neon));
+    transition: width 0.8s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  /* RADAR CHART */
+  .chart-wrap { max-width: 300px; margin: 0 auto 1.5rem; }
+
+  /* AI REPORT */
+  .ai-report {
+    background: linear-gradient(135deg, rgba(124,58,237,0.08), rgba(37,99,235,0.08));
+    border: 1px solid rgba(124,58,237,0.2);
+    border-radius: 14px; padding: 1.25rem;
+    margin-bottom: 1.5rem;
+    position: relative; overflow: hidden;
+  }
+  .ai-report::before {
+    content: ''; position: absolute; top: -20px; right: -20px;
+    width: 80px; height: 80px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(124,58,237,0.2), transparent);
+  }
+  .ai-report-header {
+    display: flex; align-items: center; gap: 0.75rem;
+    margin-bottom: 0.75rem;
+  }
+  .ai-icon {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: linear-gradient(135deg, #7c3aed, #2563eb);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.8rem;
+  }
+  .ai-report-title { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.5px; color: #a78bfa; font-weight: 700; }
+  .ai-report-text { font-size: 0.875rem; line-height: 1.7; color: var(--text); }
+  .ai-loading { display: flex; align-items: center; gap: 0.5rem; color: var(--muted); font-size: 0.85rem; }
+  .ai-dot { width: 6px; height: 6px; border-radius: 50%; background: #7c3aed; animation: pulse 1s infinite; }
+  .ai-dot:nth-child(2) { animation-delay: 0.2s; }
+  .ai-dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes pulse { 0%,100%{opacity:0.3} 50%{opacity:1} }
+
+  .modal-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+
+  /* FORM MODAL */
+  .form-modal { max-width: 760px; }
+  .form-header {
+    padding: 1.5rem 2rem 1rem;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+  .form-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 1.6rem; font-weight: 700;
+  }
+  .form-body { padding: 1.5rem 2rem 2rem; }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
+
+  .form-group { display: flex; flex-direction: column; gap: 0.4rem; }
+  .form-group.full { grid-column: 1/-1; }
+
+  label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
+
+  input[type=text], input[type=number], input[type=url], select.form-sel, textarea {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 0.65rem 0.9rem;
+    color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.875rem;
+    transition: var(--transition); width: 100%;
+  }
+  input:focus, select.form-sel:focus, textarea:focus {
+    outline: none; border-color: rgba(0,240,160,0.4); background: var(--surface2);
+  }
+  select.form-sel option { background: var(--surface2); }
+  textarea { resize: vertical; min-height: 60px; }
+
+  .photo-upload-area {
+    border: 2px dashed var(--border); border-radius: 12px;
+    padding: 1.5rem; text-align: center; cursor: pointer;
+    transition: var(--transition); position: relative; overflow: hidden;
+  }
+  .photo-upload-area:hover { border-color: rgba(0,240,160,0.4); background: rgba(0,240,160,0.02); }
+  .photo-upload-area input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .photo-preview {
+    width: 80px; height: 80px; border-radius: 12px; object-fit: cover;
+    margin: 0 auto 0.75rem; display: none;
+  }
+  .photo-preview.visible { display: block; }
+  .upload-text { color: var(--muted); font-size: 0.85rem; }
+  .upload-text strong { color: var(--neon); }
+
+  .form-section-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 0.7rem; font-weight: 700; letter-spacing: 2px;
+    text-transform: uppercase; color: var(--muted);
+    margin: 1.25rem 0 0.75rem; grid-column: 1/-1;
+    padding-bottom: 0.5rem; border-bottom: 1px solid var(--border);
+  }
+
+  .range-group { display: flex; flex-direction: column; gap: 0.4rem; }
+  .range-header { display: flex; justify-content: space-between; font-size: 0.75rem; }
+  .range-header span:first-child { color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
+  .range-header span:last-child { color: var(--neon); font-weight: 700; }
+  input[type=range] {
+    width: 100%; accent-color: var(--neon);
+    background: transparent;
+  }
+
+  .toast {
+    position: fixed; bottom: 2rem; right: 2rem; z-index: 9999;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 1rem 1.25rem;
+    display: flex; align-items: center; gap: 0.75rem;
+    font-size: 0.875rem; max-width: 340px;
+    transform: translateY(100px); opacity: 0;
+    transition: all 0.35s cubic-bezier(0.34,1.56,0.64,1);
+    pointer-events: none;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; pointer-events: all; }
+  .toast.success { border-left: 3px solid var(--neon); }
+  .toast.error { border-left: 3px solid #ff6060; }
+  .toast.info { border-left: 3px solid var(--neon2); }
+  .toast-icon { font-size: 1.2rem; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  /* RESPONSIVE */
+  @media (max-width: 768px) {
+    main { padding: 1rem; }
+    nav { padding: 0 1rem; }
+    .logo { font-size: 1.3rem; }
+    .stats-bar { flex-wrap: wrap; }
+    .stat-pill { min-width: 140px; }
+    #configBanner { flex-direction: column; align-items: flex-start; }
+    #configBanner input { max-width: 100%; width: 100%; }
+    .modal-actions { justify-content: stretch; }
+    .modal-actions .btn { flex: 1; justify-content: center; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="logo">COURT<span>IQ</span></div>
+  <div class="nav-actions">
+    <button class="btn btn-ghost" onclick="refreshPlayers()">⟳ Refresh</button>
+    <button class="btn btn-primary" onclick="openAddModal()">＋ Add Player</button>
+  </div>
+</nav>
+
+<!-- CONFIG BANNER -->
+<div id="configBanner">
+  <span>⚠️ Connect your Google Apps Script URL to enable full functionality:</span>
+  <input type="url" id="apiUrlInput" placeholder="https://script.google.com/macros/s/YOUR_SCRIPT_ID/exec" oninput="setApiUrl(this.value)"/>
+  <button class="btn btn-ghost" style="white-space:nowrap;" onclick="saveCfg()">Save</button>
+</div>
+
+<!-- MAIN -->
+<main>
+  <!-- STATS BAR -->
+  <div class="stats-bar">
+    <div class="stat-pill">
+      <div class="stat-pill-icon green">🏀</div>
+      <div>
+        <div class="stat-pill-label">Total Players</div>
+        <div class="stat-pill-value" id="statTotal">0</div>
+      </div>
+    </div>
+    <div class="stat-pill">
+      <div class="stat-pill-icon blue">📈</div>
+      <div>
+        <div class="stat-pill-label">Avg PPG</div>
+        <div class="stat-pill-value" id="statPPG">—</div>
+      </div>
+    </div>
+    <div class="stat-pill">
+      <div class="stat-pill-icon orange">🏆</div>
+      <div>
+        <div class="stat-pill-label">Teams</div>
+        <div class="stat-pill-value" id="statTeams">0</div>
+      </div>
+    </div>
+    <div class="stat-pill">
+      <div class="stat-pill-icon purple">⚡</div>
+      <div>
+        <div class="stat-pill-label">Positions</div>
+        <div class="stat-pill-value" id="statPositions">0</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOOLBAR -->
+  <div class="toolbar">
+    <div class="search-box">
+      <span class="icon">🔍</span>
+      <input type="text" id="searchInput" placeholder="Search players by name…" oninput="filterPlayers()"/>
+    </div>
+    <select class="filter-sel" id="posFilter" onchange="filterPlayers()">
+      <option value="">All Positions</option>
+      <option>PG</option><option>SG</option><option>SF</option><option>PF</option><option>C</option>
+    </select>
+    <select class="filter-sel" id="teamFilter" onchange="filterPlayers()">
+      <option value="">All Teams</option>
+    </select>
+  </div>
+
+  <!-- PLAYER GRID -->
+  <div id="playerGrid">
+    <div class="empty-state">
+      <div class="empty-icon">🏀</div>
+      <div class="empty-title">No Players Yet</div>
+      <p>Click "Add Player" to build your roster, or configure your API URL above.</p>
+    </div>
+  </div>
+</main>
+
+<!-- PLAYER DETAIL MODAL -->
+<div class="modal-overlay" id="detailModal" onclick="closeDetailOnOverlay(event)">
+  <div class="modal" id="detailContent">
+    <!-- Filled dynamically -->
+  </div>
+</div>
+
+<!-- ADD / EDIT FORM MODAL -->
+<div class="modal-overlay" id="formModal" onclick="closeFormOnOverlay(event)">
+  <div class="modal form-modal">
+    <div class="form-header">
+      <div class="form-title" id="formTitle">Add New Player</div>
+      <button class="modal-close" onclick="closeForm()">✕</button>
+    </div>
+    <div class="form-body">
+      <input type="hidden" id="fId"/>
+      <div class="form-grid">
+        <!-- BASIC INFO -->
+        <div class="form-section-title">Basic Information</div>
+        <div class="form-group">
+          <label>Full Name *</label>
+          <input type="text" id="fName" placeholder="e.g. James Carter"/>
+        </div>
+        <div class="form-group">
+          <label>Jersey Number *</label>
+          <input type="number" id="fJersey" placeholder="#" min="0" max="99"/>
+        </div>
+        <div class="form-group">
+          <label>Position *</label>
+          <select class="form-sel" id="fPosition">
+            <option>PG</option><option>SG</option><option>SF</option><option>PF</option><option>C</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Team</label>
+          <input type="text" id="fTeam" placeholder="Team name"/>
+        </div>
+        <div class="form-group">
+          <label>Age</label>
+          <input type="number" id="fAge" placeholder="Years" min="15" max="50"/>
+        </div>
+        <div class="form-group">
+          <label>Height (cm)</label>
+          <input type="number" id="fHeight" placeholder="e.g. 198"/>
+        </div>
+        <div class="form-group">
+          <label>Weight (kg)</label>
+          <input type="number" id="fWeight" placeholder="e.g. 95"/>
+        </div>
+
+        <!-- PHOTO -->
+        <div class="form-section-title">Player Photo</div>
+        <div class="form-group full">
+          <label>Google Drive Direct URL</label>
+          <input type="url" id="fPhotoUrl" placeholder="https://drive.google.com/uc?export=view&id=FILE_ID" oninput="previewPhoto(this.value)"/>
+          <div style="font-size:0.75rem;color:var(--muted);margin-top:4px;">Paste the shareable Drive link and the system will extract the file ID automatically.</div>
+        </div>
+        <div class="form-group full" style="align-items:center;">
+          <img id="photoPreview" class="photo-preview" src="" alt="Preview"/>
+          <div id="noPhotoMsg" style="color:var(--muted);font-size:0.8rem;">No photo URL entered yet</div>
+        </div>
+
+        <!-- STATS -->
+        <div class="form-section-title">Per-Game Stats</div>
+        <div class="form-group">
+          <label>PPG</label>
+          <input type="number" id="fPPG" placeholder="0.0" step="0.1" min="0"/>
+        </div>
+        <div class="form-group">
+          <label>APG</label>
+          <input type="number" id="fAPG" placeholder="0.0" step="0.1" min="0"/>
+        </div>
+        <div class="form-group">
+          <label>RPG</label>
+          <input type="number" id="fRPG" placeholder="0.0" step="0.1" min="0"/>
+        </div>
+        <div class="form-group">
+          <label>SPG</label>
+          <input type="number" id="fSPG" placeholder="0.0" step="0.1" min="0"/>
+        </div>
+        <div class="form-group">
+          <label>BPG</label>
+          <input type="number" id="fBPG" placeholder="0.0" step="0.1" min="0"/>
+        </div>
+
+        <!-- SHOOTING -->
+        <div class="form-section-title">Shooting %</div>
+        <div class="form-group">
+          <label>FG%</label>
+          <input type="number" id="fFG" placeholder="0.0" step="0.1" min="0" max="100"/>
+        </div>
+        <div class="form-group">
+          <label>3PT%</label>
+          <input type="number" id="f3PT" placeholder="0.0" step="0.1" min="0" max="100"/>
+        </div>
+        <div class="form-group">
+          <label>FT%</label>
+          <input type="number" id="fFT" placeholder="0.0" step="0.1" min="0" max="100"/>
+        </div>
+
+        <!-- RATINGS -->
+        <div class="form-section-title">Skill Ratings (0–100)</div>
+        <div id="ratingSliders" class="form-group full">
+          <!-- Injected by JS -->
+        </div>
+      </div>
+      <div style="margin-top:1.5rem; display:flex; gap:0.75rem; justify-content:flex-end;">
+        <button class="btn btn-ghost" onclick="closeForm()">Cancel</button>
+        <button class="btn btn-primary" onclick="submitForm()">💾 Save Player</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast">
+  <span class="toast-icon" id="toastIcon"></span>
+  <span id="toastMsg"></span>
+</div>
+
+<script>
+// ─── CONFIG ──────────────────────────────────────────────────────────────────
+const CONFIG = {
+  apiUrl: localStorage.getItem('courtiq_api') || '',
+};
+
+const RATING_FIELDS = ['Shooting','Defense','Passing','Speed','Strength','IQ'];
+
+let allPlayers = [];
+let radarChart = null;
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('apiUrlInput').value = CONFIG.apiUrl;
+  buildRatingSliders();
+  if (CONFIG.apiUrl) {
+    fetchPlayers();
+  } else {
+    showDemoData();
+  }
+});
+
+function setApiUrl(v) { CONFIG.apiUrl = v.trim(); }
+function saveCfg() {
+  localStorage.setItem('courtiq_api', CONFIG.apiUrl);
+  toast('API URL saved!', 'success');
+  if (CONFIG.apiUrl) fetchPlayers();
+}
+
+// ─── DEMO DATA ────────────────────────────────────────────────────────────────
+function showDemoData() {
+  allPlayers = [
+    {id:'demo1',name:'James Carter',age:24,height:196,weight:92,position:'SG',jersey:23,team:'Davao Dragons',photoUrl:'',ppg:22.4,apg:4.1,rpg:5.2,spg:1.8,bpg:0.4,fg:46.2,pt3:38.1,ft:87.5,shooting:88,defense:72,passing:75,speed:84,strength:70,iq:82},
+    {id:'demo2',name:'Marcus Rivera',age:28,height:210,weight:115,position:'C',jersey:5,team:'Manila Mavericks',photoUrl:'',ppg:14.2,apg:1.8,rpg:11.3,spg:0.9,bpg:2.4,fg:55.1,pt3:28.0,ft:72.1,shooting:62,defense:90,passing:55,speed:58,strength:95,iq:80},
+    {id:'demo3',name:'Kyle Torres',age:21,height:185,weight:80,position:'PG',jersey:3,team:'Davao Dragons',photoUrl:'',ppg:18.7,apg:9.2,rpg:3.4,spg:2.1,bpg:0.2,fg:44.8,pt3:41.2,ft:91.0,shooting:82,defense:68,passing:95,speed:90,strength:65,iq:93},
+  ];
+  renderGrid(allPlayers);
+  updateStats(allPlayers);
+  updateTeamFilter(allPlayers);
+}
+
+// ─── API ──────────────────────────────────────────────────────────────────────
+async function fetchPlayers() {
+  if (!CONFIG.apiUrl) { showDemoData(); return; }
+  showLoading();
+  try {
+    const res = await fetch(CONFIG.apiUrl + '?action=getPlayers');
+    const data = await res.json();
+    allPlayers = Array.isArray(data) ? data : (data.players || []);
+    renderGrid(allPlayers);
+    updateStats(allPlayers);
+    updateTeamFilter(allPlayers);
+    toast(`Loaded ${allPlayers.length} players`, 'success');
+  } catch(e) {
+    toast('Failed to fetch players. Check API URL.', 'error');
+    showDemoData();
+  }
+}
+
+async function savePlayer(payload) {
+  if (!CONFIG.apiUrl) { toast('API URL not set — player saved locally (demo)', 'info'); return true; }
+  const method = payload.id ? 'PUT' : 'POST';
+  const res = await fetch(CONFIG.apiUrl, {
+    method, headers:{'Content-Type':'application/json'},
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  return data.success !== false;
+}
+
+async function deletePlayer(id) {
+  if (!CONFIG.apiUrl) {
+    allPlayers = allPlayers.filter(p => p.id !== id);
+    renderGrid(filterCurrent());
+    updateStats(allPlayers);
+    toast('Player removed (demo)', 'info');
+    return;
+  }
+  try {
+    await fetch(CONFIG.apiUrl + '?action=deletePlayer&id=' + encodeURIComponent(id), { method: 'DELETE' });
+    await fetchPlayers();
+    toast('Player deleted', 'success');
+  } catch(e) { toast('Delete failed', 'error'); }
+}
+
+function refreshPlayers() { fetchPlayers(); }
+
+// ─── RENDER ───────────────────────────────────────────────────────────────────
+function renderGrid(players) {
+  const grid = document.getElementById('playerGrid');
+  if (!players.length) {
+    grid.innerHTML = `<div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-title">No Players Found</div><p>Try adjusting your filters.</p></div>`;
+    return;
+  }
+  grid.innerHTML = players.map((p, i) => playerCard(p, i)).join('');
+}
+
+function playerCard(p, idx) {
+  const img = photoUrl(p.photoUrl);
+  return `
+  <div class="player-card" style="animation-delay:${idx * 0.05}s" onclick="openDetail('${p.id}')">
+    <div class="card-header">
+      ${img ? `<img src="${img}" alt="${p.name}" onerror="this.style.display='none'"/>` : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:4rem;opacity:0.2">🏀</div>`}
+      <div class="card-header-overlay"></div>
+      <div class="jersey-badge">#${p.jersey || '—'}</div>
+      <div class="pos-badge">${p.position || '—'}</div>
+    </div>
+    <div class="card-body">
+      <div class="player-name">${p.name}</div>
+      <div class="player-meta">${p.height ? p.height+'cm' : ''} ${p.weight ? '· '+p.weight+'kg' : ''}</div>
+      <div class="card-stats">
+        <div class="cs-item"><div class="cs-val">${fmt(p.ppg)}</div><div class="cs-label">PPG</div></div>
+        <div class="cs-item"><div class="cs-val">${fmt(p.rpg)}</div><div class="cs-label">RPG</div></div>
+        <div class="cs-item"><div class="cs-val">${fmt(p.apg)}</div><div class="cs-label">APG</div></div>
+      </div>
+    </div>
+    <div class="card-footer">
+      <span class="team-tag">🏟️ ${p.team || 'No Team'}</span>
+      <span class="age-tag">${p.age ? p.age+' yrs' : '—'}</span>
+    </div>
+  </div>`;
+}
+
+function showLoading() {
+  document.getElementById('playerGrid').innerHTML = `<div class="loading-state"><div class="spinner"></div><div>Loading roster…</div></div>`;
+}
+
+function updateStats(players) {
+  document.getElementById('statTotal').textContent = players.length;
+  const ppgs = players.map(p => +p.ppg).filter(Boolean);
+  document.getElementById('statPPG').textContent = ppgs.length ? (ppgs.reduce((a,b)=>a+b,0)/ppgs.length).toFixed(1) : '—';
+  document.getElementById('statTeams').textContent = new Set(players.map(p=>p.team).filter(Boolean)).size;
+  document.getElementById('statPositions').textContent = new Set(players.map(p=>p.position).filter(Boolean)).size;
+}
+
+function updateTeamFilter(players) {
+  const sel = document.getElementById('teamFilter');
+  const teams = [...new Set(players.map(p=>p.team).filter(Boolean))].sort();
+  sel.innerHTML = '<option value="">All Teams</option>' + teams.map(t=>`<option>${t}</option>`).join('');
+}
+
+// ─── FILTERS ──────────────────────────────────────────────────────────────────
+function filterCurrent() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  const pos = document.getElementById('posFilter').value;
+  const team = document.getElementById('teamFilter').value;
+  return allPlayers.filter(p =>
+    (!q || p.name.toLowerCase().includes(q)) &&
+    (!pos || p.position === pos) &&
+    (!team || p.team === team)
+  );
+}
+function filterPlayers() { renderGrid(filterCurrent()); }
+
+// ─── DETAIL MODAL ─────────────────────────────────────────────────────────────
+function openDetail(id) {
+  const p = allPlayers.find(x => x.id === id);
+  if (!p) return;
+  const img = photoUrl(p.photoUrl);
+  const modal = document.getElementById('detailContent');
+  modal.innerHTML = `
+    <div class="modal-top">
+      <div class="modal-photo">
+        ${img ? `<img src="${img}" alt="${p.name}" onerror="this.parentElement.style.background='linear-gradient(135deg,#111827,#1a2540)'"/>` : `<div style="height:280px;display:flex;align-items:center;justify-content:center;font-size:6rem;opacity:0.15">🏀</div>`}
+        <div class="modal-photo-overlay"></div>
+      </div>
+      <div class="modal-header">
+        <button class="modal-close" onclick="closeDetail()">✕</button>
+        <div class="modal-pos">${p.position || 'Player'}</div>
+        <div class="modal-name">${p.name}</div>
+        <div class="modal-team">🏟️ ${p.team || 'Unassigned'}</div>
+        <div class="modal-badges">
+          <span class="badge badge-neon">#${p.jersey || '?'}</span>
+          ${p.age ? `<span class="badge badge-blue">${p.age} yrs</span>` : ''}
+          ${p.height ? `<span class="badge badge-orange">${p.height}cm · ${p.weight||'?'}kg</span>` : ''}
+        </div>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="section-title">Per-Game Stats</div>
+      <div class="stats-grid">
+        ${statBox(p.ppg,'PPG')}${statBox(p.rpg,'RPG')}${statBox(p.apg,'APG')}
+        ${statBox(p.spg,'SPG')}${statBox(p.bpg,'BPG')}
+        ${statBox(p.fg+'%','FG%')}${statBox(p.pt3+'%','3PT%')}${statBox(p.ft+'%','FT%')}
+      </div>
+
+      <div class="section-title">Skill Ratings</div>
+      <div class="ratings-grid">
+        ${RATING_FIELDS.map(f => ratingBar(f, p[f.toLowerCase()] || 0)).join('')}
+      </div>
+
+      <div class="section-title">Radar Chart</div>
+      <div class="chart-wrap">
+        <canvas id="radarCanvas" width="300" height="300"></canvas>
+      </div>
+
+      <div class="section-title">AI Scouting Report</div>
+      <div class="ai-report" id="aiReport">
+        <div class="ai-report-header">
+          <div class="ai-icon">🤖</div>
+          <div class="ai-report-title">AI Scout Analysis</div>
+        </div>
+        <div class="ai-loading"><div class="ai-dot"></div><div class="ai-dot"></div><div class="ai-dot"></div> <span>Generating report…</span></div>
+      </div>
+
+      <div class="section-title">Actions</div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="openEditModal('${p.id}')">✏️ Edit Player</button>
+        <button class="btn btn-danger" onclick="confirmDelete('${p.id}','${p.name}')">🗑 Delete</button>
+        <button class="btn btn-ai" onclick="regenerateAI('${p.id}')">🤖 Regenerate Report</button>
+      </div>
+    </div>`;
+
+  document.getElementById('detailModal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+
+  setTimeout(() => {
+    buildRadar(p);
+    generateAIReport(p);
+  }, 300);
+}
+
+function statBox(val, label) {
+  return `<div class="stat-box"><div class="stat-box-val">${val ?? '—'}</div><div class="stat-box-label">${label}</div></div>`;
+}
+
+function ratingBar(label, val) {
+  return `<div class="rating-row">
+    <div class="rating-header">
+      <span class="rating-label">${label}</span>
+      <span class="rating-val">${val}/100</span>
+    </div>
+    <div class="rating-track"><div class="rating-fill" style="width:${val}%"></div></div>
+  </div>`;
+}
+
+function closeDetail() {
+  document.getElementById('detailModal').classList.remove('open');
+  document.body.style.overflow = '';
+  if (radarChart) { radarChart.destroy(); radarChart = null; }
+}
+function closeDetailOnOverlay(e) { if (e.target === document.getElementById('detailModal')) closeDetail(); }
+
+function buildRadar(p) {
+  const ctx = document.getElementById('radarCanvas');
+  if (!ctx) return;
+  if (radarChart) radarChart.destroy();
+  radarChart = new Chart(ctx, {
+    type: 'radar',
+    data: {
+      labels: RATING_FIELDS,
+      datasets: [{
+        label: p.name,
+        data: RATING_FIELDS.map(f => p[f.toLowerCase()] || 0),
+        borderColor: '#00f0a0',
+        backgroundColor: 'rgba(0,240,160,0.1)',
+        borderWidth: 2,
+        pointBackgroundColor: '#00f0a0',
+        pointRadius: 4,
+      }]
+    },
+    options: {
+      scales: {
+        r: {
+          min: 0, max: 100,
+          grid: { color: 'rgba(255,255,255,0.06)' },
+          angleLines: { color: 'rgba(255,255,255,0.06)' },
+          ticks: { display: false },
+          pointLabels: { color: '#6b7a99', font: { size: 11, family: 'DM Sans' } }
+        }
+      },
+      plugins: { legend: { display: false } }
+    }
+  });
+}
+
+// ─── AI SCOUTING REPORT ───────────────────────────────────────────────────────
+function regenerateAI(id) {
+  const p = allPlayers.find(x => x.id === id);
+  if (!p) return;
+  document.getElementById('aiReport').innerHTML = `
+    <div class="ai-report-header"><div class="ai-icon">🤖</div><div class="ai-report-title">AI Scout Analysis</div></div>
+    <div class="ai-loading"><div class="ai-dot"></div><div class="ai-dot"></div><div class="ai-dot"></div><span>Regenerating…</span></div>`;
+  generateAIReport(p);
+}
+
+async function generateAIReport(p) {
+  const prompt = `You are an elite basketball scout. Analyze this player profile and write a concise 3-4 sentence scouting report covering their strengths, weaknesses, and suggested role.
+
+Player: ${p.name}, ${p.position}, Age ${p.age}
+Stats: ${p.ppg} PPG, ${p.rpg} RPG, ${p.apg} APG, ${p.spg} SPG, ${p.bpg} BPG
+Shooting: FG ${p.fg}%, 3PT ${p.pt3}%, FT ${p.ft}%
+Skills (0-100): Shooting ${p.shooting}, Defense ${p.defense}, Passing ${p.passing}, Speed ${p.speed}, Strength ${p.strength}, IQ ${p.iq}
+
+Write the report in professional scout voice. Be specific about stats.`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    const data = await res.json();
+    const text = data.content?.map(b => b.text).join('') || localAIReport(p);
+    document.getElementById('aiReport').innerHTML = `
+      <div class="ai-report-header"><div class="ai-icon">🤖</div><div class="ai-report-title">AI Scout Analysis</div></div>
+      <div class="ai-report-text">${text}</div>`;
+  } catch(e) {
+    // Fallback local
+    const text = localAIReport(p);
+    document.getElementById('aiReport').innerHTML = `
+      <div class="ai-report-header"><div class="ai-icon">🤖</div><div class="ai-report-title">Scout Analysis</div></div>
+      <div class="ai-report-text">${text}</div>`;
+  }
+}
+
+function localAIReport(p) {
+  const topSkill = RATING_FIELDS.reduce((a,f) => (p[f.toLowerCase()]||0) > (p[a.toLowerCase()]||0) ? f : a, RATING_FIELDS[0]);
+  const weakSkill = RATING_FIELDS.reduce((a,f) => (p[f.toLowerCase()]||0) < (p[a.toLowerCase()]||0) ? f : a, RATING_FIELDS[0]);
+  const roles = { PG:'floor general and primary ball-handler', SG:'off-ball scoring threat', SF:'versatile 3-and-D wing', PF:'power forward and interior presence', C:'rim-protecting center' };
+  return `<strong>${p.name}</strong> is a ${p.age}-year-old ${p.position} with strong ${topSkill.toLowerCase()} capabilities (${p[topSkill.toLowerCase()]}/100) and averages ${p.ppg} PPG on ${p.fg}% from the field. 
+  The player shows room to grow in ${weakSkill.toLowerCase()} (${p[weakSkill.toLowerCase()]}/100), which will be key to reaching the next level. 
+  With ${p.apg} APG and ${p.spg} SPG, they contribute on multiple ends of the floor. 
+  Best suited as a ${roles[p.position] || 'key contributor'}, ${p.name} has the tools to be a major asset to any roster.`;
+}
+
+// ─── ADD / EDIT FORM ──────────────────────────────────────────────────────────
+function buildRatingSliders() {
+  const container = document.getElementById('ratingSliders');
+  container.style.display = 'grid';
+  container.style.gridTemplateColumns = '1fr 1fr';
+  container.style.gap = '1rem';
+  container.innerHTML = RATING_FIELDS.map(f => `
+    <div class="range-group">
+      <div class="range-header">
+        <span>${f}</span>
+        <span id="rval_${f}">50</span>
+      </div>
+      <input type="range" id="r_${f}" min="0" max="100" value="50"
+        oninput="document.getElementById('rval_${f}').textContent=this.value"/>
+    </div>`).join('');
+}
+
+function openAddModal() {
+  clearForm();
+  document.getElementById('formTitle').textContent = 'Add New Player';
+  document.getElementById('formModal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function openEditModal(id) {
+  const p = allPlayers.find(x => x.id === id);
+  if (!p) return;
+  closeDetail();
+  clearForm();
+  document.getElementById('formTitle').textContent = 'Edit Player';
+  document.getElementById('fId').value = p.id;
+  document.getElementById('fName').value = p.name || '';
+  document.getElementById('fJersey').value = p.jersey || '';
+  document.getElementById('fPosition').value = p.position || 'PG';
+  document.getElementById('fTeam').value = p.team || '';
+  document.getElementById('fAge').value = p.age || '';
+  document.getElementById('fHeight').value = p.height || '';
+  document.getElementById('fWeight').value = p.weight || '';
+  document.getElementById('fPhotoUrl').value = p.photoUrl || '';
+  document.getElementById('fPPG').value = p.ppg || '';
+  document.getElementById('fAPG').value = p.apg || '';
+  document.getElementById('fRPG').value = p.rpg || '';
+  document.getElementById('fSPG').value = p.spg || '';
+  document.getElementById('fBPG').value = p.bpg || '';
+  document.getElementById('fFG').value = p.fg || '';
+  document.getElementById('f3PT').value = p.pt3 || '';
+  document.getElementById('fFT').value = p.ft || '';
+  RATING_FIELDS.forEach(f => {
+    const el = document.getElementById('r_'+f);
+    const val = p[f.toLowerCase()] || 50;
+    el.value = val;
+    document.getElementById('rval_'+f).textContent = val;
+  });
+  previewPhoto(p.photoUrl);
+  document.getElementById('formModal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function clearForm() {
+  ['fId','fName','fJersey','fTeam','fAge','fHeight','fWeight','fPhotoUrl',
+   'fPPG','fAPG','fRPG','fSPG','fBPG','fFG','f3PT','fFT'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  RATING_FIELDS.forEach(f => {
+    document.getElementById('r_'+f).value = 50;
+    document.getElementById('rval_'+f).textContent = 50;
+  });
+  document.getElementById('photoPreview').classList.remove('visible');
+  document.getElementById('noPhotoMsg').style.display = '';
+}
+
+function closeForm() {
+  document.getElementById('formModal').classList.remove('open');
+  document.body.style.overflow = '';
+}
+function closeFormOnOverlay(e) { if (e.target === document.getElementById('formModal')) closeForm(); }
+
+async function submitForm() {
+  const name = document.getElementById('fName').value.trim();
+  if (!name) { toast('Player name is required', 'error'); return; }
+
+  const rawUrl = document.getElementById('fPhotoUrl').value.trim();
+  const finalPhoto = convertDriveUrl(rawUrl);
+
+  const payload = {
+    id: document.getElementById('fId').value || generateId(),
+    name,
+    jersey: document.getElementById('fJersey').value,
+    position: document.getElementById('fPosition').value,
+    team: document.getElementById('fTeam').value,
+    age: document.getElementById('fAge').value,
+    height: document.getElementById('fHeight').value,
+    weight: document.getElementById('fWeight').value,
+    photoUrl: finalPhoto,
+    ppg: document.getElementById('fPPG').value,
+    apg: document.getElementById('fAPG').value,
+    rpg: document.getElementById('fRPG').value,
+    spg: document.getElementById('fSPG').value,
+    bpg: document.getElementById('fBPG').value,
+    fg: document.getElementById('fFG').value,
+    pt3: document.getElementById('f3PT').value,
+    ft: document.getElementById('fFT').value,
+    timestamp: new Date().toISOString(),
+  };
+  RATING_FIELDS.forEach(f => payload[f.toLowerCase()] = +document.getElementById('r_'+f).value);
+
+  try {
+    const ok = await savePlayer(payload);
+    if (ok !== false) {
+      const idx = allPlayers.findIndex(p => p.id === payload.id);
+      if (idx >= 0) allPlayers[idx] = payload;
+      else allPlayers.push(payload);
+      renderGrid(filterCurrent());
+      updateStats(allPlayers);
+      updateTeamFilter(allPlayers);
+      closeForm();
+      toast(payload.id ? 'Player updated!' : 'Player added!', 'success');
+    }
+  } catch(e) { toast('Save failed: ' + e.message, 'error'); }
+}
+
+function confirmDelete(id, name) {
+  if (confirm(`Delete ${name}? This cannot be undone.`)) {
+    closeDetail();
+    deletePlayer(id);
+  }
+}
+
+// ─── PHOTO HELPERS ────────────────────────────────────────────────────────────
+function convertDriveUrl(url) {
+  if (!url) return '';
+  const match = url.match(/[-\w]{25,}/);
+  if (!match) return url;
+  // Check if it's a drive link
+  if (url.includes('drive.google.com') || url.includes('docs.google.com')) {
+    return `https://drive.google.com/uc?export=view&id=${match[0]}`;
+  }
+  return url;
+}
+
+function photoUrl(raw) {
+  if (!raw) return '';
+  return convertDriveUrl(raw) || raw;
+}
+
+function previewPhoto(url) {
+  const finalUrl = convertDriveUrl(url.trim());
+  const preview = document.getElementById('photoPreview');
+  const msg = document.getElementById('noPhotoMsg');
+  if (finalUrl) {
+    preview.src = finalUrl;
+    preview.classList.add('visible');
+    msg.style.display = 'none';
+    preview.onerror = () => { preview.classList.remove('visible'); msg.style.display = ''; msg.textContent = 'Could not load image'; };
+  } else {
+    preview.classList.remove('visible');
+    msg.style.display = '';
+    msg.textContent = 'No photo URL entered yet';
+  }
+}
+
+// ─── UTILS ────────────────────────────────────────────────────────────────────
+function fmt(v) { return v != null && v !== '' ? v : '—'; }
+function generateId() { return 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2,7); }
+
+function toast(msg, type='info') {
+  const t = document.getElementById('toast');
+  const icons = { success:'✅', error:'❌', info:'ℹ️' };
+  t.className = `toast ${type}`;
+  document.getElementById('toastIcon').textContent = icons[type] || 'ℹ️';
+  document.getElementById('toastMsg').textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+</script>
+
+</body>
+</html>
